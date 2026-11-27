@@ -303,6 +303,15 @@ if (shot) {
     phase = 'shot';
     hud.showHud();
     shotInfo = runShotSim(world, flight, mission, spec, wind, shot, combat);
+    // Landing only: the chase camera lerps toward its target and the
+    // 80-frame settle inside runShotSim leaves it ~12 m short when the
+    // plane ends ~5 km from the origin — the jet then projected at ~79%
+    // of the frame width, nose at the right edge. Settle it the rest of
+    // the way before the render so the jet sits centred. Shot-only
+    // staging; no autopilot or game logic touched.
+    if (shot.shot === 'end') {
+      for (let i = 0; i < 400; i += 1) world.update(flight, mission, 1 / 60, flight.time);
+    }
     shotInfo.combat = {
       level: combat.level, total: combat.total, alive: aliveCount(combat),
       kills: combat.kills, charger: Math.round(combat.charger * 100) / 100,

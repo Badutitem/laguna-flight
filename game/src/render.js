@@ -431,6 +431,29 @@ export function createWorld(canvas, seed) {
     addCloudCluster(cx + 180, base + 220, cz, 1.6, 0.9);
     addCloudCluster(cx - 150, base + 380, cz, 1.2, 0.85);
   }
+  // Round 3: distant cumulus backdrop. The day sky read as empty blue:
+  // the clusters above spread thin over an 11 km box, so from any one
+  // viewpoint only a puff or two fell in the frustum. This is a ring of
+  // big layered clusters far outside the play area, so thick towering
+  // cumulus fills the upper sky in every shot direction like the
+  // reference, with blue gaps between towers. Radius 4200-5800 m from
+  // the centre (the first try at 3400-5000 m put 2000 m puffs ~1500 m
+  // from the plane and they swallowed half the day frame); scale kept
+  // near 2 so a tower reads ~10-20 deg wide from the plane, not a wall.
+  // Two tiers each, so the tops rise to ~1200-1400 m and read above the
+  // horizon, not as a flat ceiling. Far outside the flight corridor:
+  // the shot-staging clearCloudsNear corridor (<=600 m around camera /
+  // plane / ring) never reaches them, so they survive in every shot and
+  // never sit on a subject.
+  for (let i = 0; i < 8; i += 1) {
+    const ang = (i / 8) * Math.PI * 2 + rand() * 0.5;
+    const rad = 4200 + rand() * 1600;
+    const cx = Math.cos(ang) * rad;
+    const cz = Math.sin(ang) * rad;
+    const base = 480 + rand() * 240;
+    addCloudCluster(cx, base, cz, 1.8 + rand() * 0.6, 0.95);
+    addCloudCluster(cx + 200, base + 220, cz, 1.3, 0.9);
+  }
   // High thin cirrus: wide flat streaks, very faint, so the upper sky is
   // not empty blue.
   for (let i = 0; i < 10; i += 1) {
