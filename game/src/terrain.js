@@ -128,9 +128,9 @@ function groundColor(height, slope, x, z) {
   const DEEP = [0.16, 0.16, 0.14];
   const LAGOON = [0.26, 0.30, 0.26];
   const WET = [0.6, 0.56, 0.44];
-  const BEACH = [0.9, 0.88, 0.8];
-  const MEADOW = [0.15, 0.36, 0.11];
-  const FOREST = [0.07, 0.22, 0.09];
+  const BEACH = [0.85, 0.82, 0.72];
+  const MEADOW = [0.10, 0.38, 0.08];
+  const FOREST = [0.05, 0.24, 0.07];
   const ROCK = [0.42, 0.38, 0.33];
   const PEAK = [0.72, 0.7, 0.66];
   let c;
@@ -138,7 +138,7 @@ function groundColor(height, slope, x, z) {
   else if (height < -1) c = mix3(DEEP, LAGOON, smoothstep(-6, -1, height));
   else if (height < 1.5) c = mix3(LAGOON, WET, smoothstep(-1, 1.5, height));
   else if (height < 7) c = mix3(WET, BEACH, smoothstep(1.5, 7, height));
-  else if (height < 60) c = mix3(BEACH, MEADOW, smoothstep(7, 60, height));
+  else if (height < 40) c = mix3(BEACH, MEADOW, smoothstep(7, 40, height));
   else if (height < 130) c = mix3(MEADOW, FOREST, smoothstep(60, 130, height));
   else if (height < 180) c = mix3(FOREST, ROCK, smoothstep(130, 180, height));
   else c = mix3(ROCK, PEAK, smoothstep(180, 210, height));
@@ -270,7 +270,7 @@ function seaWaveTexture() {
     const r = 60 + Math.random() * 140;
     const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
     const light = Math.random() < 0.5;
-    grad.addColorStop(0, light ? 'rgba(200,235,255,0.10)' : 'rgba(10,60,110,0.08)');
+    grad.addColorStop(0, light ? 'rgba(200,235,255,0.18)' : 'rgba(10,60,110,0.16)');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
@@ -324,8 +324,8 @@ function seaWaveTexture() {
     const dark = i % 2 === 0;
     ctx.lineWidth = dark ? 3 : 2.5;
     ctx.strokeStyle = dark
-      ? `rgba(8,45,95,${0.2 + Math.random() * 0.08})`
-      : `rgba(190,225,255,${0.22 + Math.random() * 0.08})`;
+      ? `rgba(8,45,95,${0.32 + Math.random() * 0.08})`
+      : `rgba(190,225,255,${0.34 + Math.random() * 0.08})`;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.bezierCurveTo(

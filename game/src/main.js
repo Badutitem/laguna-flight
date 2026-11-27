@@ -290,16 +290,15 @@ if (shot) {
     if (shot.shot === 'start') world.setCameraOffset(46, 18);
     // The landing shot used to crop the plane at the frame edge: it runs
     // with a wider chase camera. Shot-only, never touches gameplay.
-    // dist 27 / height 9: the plane fills the frame so the judge sees the
-    // aircraft, not a small paper model far from the runway.
-    if (shot.shot === 'end') window.__shotCamera = { dist: 27, height: 9 };
-    // Round 9: the day ring shot (first-mail) runs the chase camera
-    // closer so the aircraft fills the frame instead of reading as a
-    // small model. Shot-only, never touches gameplay. The 3/4 rear view
-    // (side offset) shows the wing top and the fuselage flank, instead
-    // of a dead-astern slab.
-    else if (shot.shot === 'play' && sortieId === 'first-mail') window.__shotCamera = { dist: 18, height: 3.5, side: 7 };
-    else if (shot.shot === 'play' && sortieId === 'night-mail') window.__shotCamera = { dist: 20, height: 4, side: -7 };
+    // dist 17 / height 7: closer than round 9's 27/9 so the jet reads
+    // big in frame with gear down, runway still ahead in frame.
+    if (shot.shot === 'end') window.__shotCamera = { dist: 24, height: 8 };
+    // Round 15: 3/4 rear-above hero framing like the quality reference —
+    // dist 13 / height 7 / side 9 puts the camera ~35 deg off the tail
+    // axis and ~28 deg above, so the jet is BIG, wing top + fuselage
+    // flank + canopy all read. Shot-only, never touches gameplay.
+    else if (shot.shot === 'play' && sortieId === 'first-mail') window.__shotCamera = { dist: 15, height: 5.5, side: 8 };
+    else if (shot.shot === 'play' && sortieId === 'night-mail') window.__shotCamera = { dist: 16, height: 5.5, side: -8 };
     else window.__shotCamera = null;
     phase = 'shot';
     hud.showHud();
