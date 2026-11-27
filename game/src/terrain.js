@@ -379,8 +379,8 @@ function buildSea() {
   // rings, not the env map — diagnosed by hiding the rings.)
   const material = new THREE.MeshPhongMaterial({
     color: 0x0e4f86, transparent: true, opacity: 0.94,
-    shininess: 260, specular: 0xbfe0ff, map: wave,
-    bumpMap: wave, bumpScale: 0.9, envMapIntensity: 0,
+    shininess: 300, specular: 0xbfe0ff, map: wave,
+    bumpMap: wave, bumpScale: 0.9, envMapIntensity: 0.12,
   });
   const sea = new THREE.Mesh(geometry, material);
   sea.position.y = 0;

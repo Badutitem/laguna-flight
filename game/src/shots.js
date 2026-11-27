@@ -76,20 +76,31 @@ export function autopilotControl(flight, mission, spec, wind, straight = false) 
     const across = dx * Math.cos(rad) + dz * Math.sin(rad);
     landingAlong = along;
     landingAcross = across;
-    if (along < -300 && Math.abs(across) < 500) mission._finalLatched = true;
+    // Latch final ONLY when the plane is actually lined up on the runway
+    // heading, on the approach side: the old position-only latch fired
+    // mid-turn (heading 101 deg, 409 m off centreline, 41 m from the
+    // threshold), and the plane then dived across the runway and overshot
+    // it every circuit. With the heading gate the plane latches at the
+    // line-up point, ~2000 m out, and rides the 6% slope all the way down.
+    const runwayAligned = Math.abs(angleDelta(rad, flight.heading)) < 0.35;
+    if (along < -300 && Math.abs(across) < 500 && runwayAligned) mission._finalLatched = true;
     if (along > 1500) mission._finalLatched = false;
     landingOnFinal = !!mission._finalLatched;
     if (landingOnFinal) {
       // Short final: aim 1200 m past the threshold so the run down the
       // centreline converges instead of drifting parallel to it, 3000 m was
       // too far and let a 300 m offset survive all the way past the runway.
-      // The altitude target rides a two-segment glidepath: 12% far out to
-      // clear the rising ground around the field, 6% inside 400 m so the
-      // sink rate at the wheels is inside the touchdown window instead of
-      // a hard arrival.
+      // One gentle 6% slope from the line-up point: at 2000 m out the
+      // target is field + 120 m, exactly the 170 m line-up altitude, so
+      // the plane rides the slope all the way down. The old two-segment
+      // 12% far slope put the glidepath above the line-up altitude, so
+      // the plane arrived 150 m high over the threshold and overshot the
+      // runway every time. Sink rate at 50 m/s is ~3 m/s, inside the
+      // touchdown window; the ground-clearance floor below still guards
+      // the rising ground around the field.
       const distToThreshold = Math.max(0, -along);
       targetX = field.x + fwdX * 1200;
-      targetY = field.elevation + distToThreshold * 0.06 + Math.max(0, distToThreshold - 400) * 0.06;
+      targetY = field.elevation + distToThreshold * 0.06;
       targetZ = field.z + fwdZ * 1200;
     } else {
       // Line up on the runway heading, at 170 m. The distance scales with
@@ -136,7 +147,16 @@ export function autopilotControl(flight, mission, spec, wind, straight = false) 
   const agl = flight.y - heightAt(flight.x, flight.z);
   if (agl < 40) control.pitch = Math.max(control.pitch, 0.3);
   if (flight.stalled) control.pitch = 0.4;
-  if (ring) control.throttle = ringDist > 1200 ? 0.72 : (ringDist > 400 ? 0.2 : 0.08);
+  if (ring) {
+    // Slow down early for the ring: at cruise speed the turn radius is
+    // ~900 m and the plane blows past the line-up point, then orbits the
+    // ring forever (hayabusa/night-mail never finished its rings in the
+    // landing diagnostic). Flaps out inside 600 m to bleed speed.
+    control.throttle = ringDist > 2500 ? 0.72
+      : ringDist > 1200 ? 0.3
+      : ringDist > 400 ? 0.12 : 0.05;
+    if (ringDist < 600) control.flaps = 1;
+  }
   if (landing) {
     if (landingOnFinal) {
       // Short final: fly straight down the centreline, low and slow, gear
@@ -160,8 +180,9 @@ export function autopilotControl(flight, mission, spec, wind, straight = false) 
       // Lining up: 170 m, gear and flaps down, ready for final. Slow to
       // approach speed first: a fast aircraft arriving at the line-up
       // point at cruise speed cannot turn onto the runway heading in time
-      // and keeps missing the centreline by a hundred metres.
-      control.throttle = 0.15;
+      // and keeps missing the centreline by a hundred metres. Throttle
+      // 0.08 puts the turn radius near 150 m instead of ~900 m.
+      control.throttle = 0.08;
       control.flaps = 1;
       control.gear = true;
     }
@@ -237,7 +258,23 @@ export function runShotSim(world, flight, mission, spec, wind, preset, combat) {
       // cockpit frame is filled by the rising wing, which reads as a giant
       // slab across the view and hides the panel and the world.
       const levelOk = preset.camera !== 'cockpit' || Math.abs(flight.bank) < 0.15;
-      if ((mission.ringIndex > preset.stopRing || flight.time - mission.lastRingAt > 4) && levelOk) {
+      // Stop on the run-in to the NEXT ring, while it is still 250-650 m
+      // ahead and big in frame — the old 4 s rule fired after the plane
+      // had flown well past, when the next ring was a kilometre away and
+      // small behind a cloud.
+      const nxt = nextRing(mission);
+      const nxtDist = nxt ? Math.hypot(nxt.x - flight.x, nxt.y - flight.y, nxt.z - flight.z) : Infinity;
+      // The ring must be ahead, not just near: without this the shot
+      // fired while the plane was still turning onto the ring, and the
+      // ring sat half-cut at the frame edge (dusk cockpit shot).
+      const toRing = nxt ? headingTo(flight.x, flight.z, nxt.x, nxt.z) : 0;
+      const ringAhead = nxt ? Math.abs(angleDelta(toRing, flight.heading)) < 0.3 : false;
+      const framed = nxt && nxtDist < 650 && nxtDist > 250 && ringAhead;
+      // The fallback is 30 s, not 4 s: at 4 s the plane was still ~1100 m
+      // from the next ring, so the ring read as a dot. 30 s gives it time
+      // to close to framing distance; passing the next ring still stops
+      // the shot immediately.
+      if ((framed || mission.ringIndex > preset.stopRing || flight.time - mission.lastRingAt > 30) && levelOk) {
         stopped = 'ring';
         break;
       }

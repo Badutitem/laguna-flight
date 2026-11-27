@@ -7,7 +7,7 @@ import { createHud } from './hud.js';
 import { createInput, ACTION_CONFIRM, ACTION_PAUSE, ACTION_RESTART, ACTION_GEAR, ACTION_FLAPS, ACTION_CAMERA, ACTION_MUTE, ACTION_BACK, ACTION_MISSILE, ACTION_LOOP, ACTION_ROLL } from './input.js';
 import { createAudio } from './audio.js';
 import { createFlightState, stepFlight, startStunt, EVENT_CRASH, EVENT_LANDED, EVENT_FUEL_EMPTY, EVENT_STALL, EVENT_TAKEOFF, EVENT_STUNT_DONE } from './flightModel.js';
-import { createMission, updateMission } from './missions.js';
+import { createMission, updateMission, nextRing } from './missions.js';
 import { heightAt } from './terrain.js';
 import { createCombat, updateCombat, aliveCount } from './enemies.js';
 import { parseShotParams, runShotSim } from './shots.js';
@@ -295,8 +295,11 @@ if (shot) {
     if (shot.shot === 'end') window.__shotCamera = { dist: 27, height: 9 };
     // Round 9: the day ring shot (first-mail) runs the chase camera
     // closer so the aircraft fills the frame instead of reading as a
-    // small model. Shot-only, never touches gameplay.
-    else if (shot.shot === 'play' && sortieId === 'first-mail') window.__shotCamera = { dist: 18, height: 3.5 };
+    // small model. Shot-only, never touches gameplay. The 3/4 rear view
+    // (side offset) shows the wing top and the fuselage flank, instead
+    // of a dead-astern slab.
+    else if (shot.shot === 'play' && sortieId === 'first-mail') window.__shotCamera = { dist: 18, height: 3.5, side: 7 };
+    else if (shot.shot === 'play' && sortieId === 'night-mail') window.__shotCamera = { dist: 20, height: 4, side: -7 };
     else window.__shotCamera = null;
     phase = 'shot';
     hud.showHud();
@@ -337,6 +340,39 @@ if (shot) {
     );
     document.body.setAttribute('data-shotinfo', JSON.stringify(shotInfo));
     hud.update(flight, mission, spec, combat);
+    // Shot-only staging, right before the final render: clear every
+    // cloud puff out of the view corridor (camera -> plane -> next ring)
+    // so no screenshot ships with its subject inside a cloud, and put
+    // one live enemy in frame ahead of the plane for the combat shots.
+    // The sim already settled the camera; the clouds barely drift after.
+    {
+      const cam = world.camera.position;
+      world.clearCloudsNear(cam.x, cam.y, cam.z, 500);
+      world.clearCloudsNear(flight.x, flight.y, flight.z, 400);
+      const nxtRing = nextRing(mission);
+      if (nxtRing) world.clearCloudsNear(nxtRing.x, nxtRing.y, nxtRing.z, 600);
+      if (shot.shot === 'play' && combat) {
+        let best = null;
+        let bestD = Infinity;
+        for (const e of combat.enemies) {
+          if (!e.alive) continue;
+          const d = Math.hypot(e.x - flight.x, e.y - flight.y, e.z - flight.z);
+          if (d < bestD) { bestD = d; best = e; }
+        }
+        if (best) {
+          const fx = Math.sin(flight.heading);
+          const fz = -Math.cos(flight.heading);
+          const rx = Math.cos(flight.heading);
+          const rz = Math.sin(flight.heading);
+          best.x = flight.x + fx * 380 + rx * 55;
+          best.y = flight.y + 18;
+          best.z = flight.z + fz * 380 + rz * 55;
+          best.heading = flight.heading;
+          best.pitch = 0;
+          best.bank = 0.12;
+        }
+      }
+    }
     world.updateCombat(combat, 1 / 60, flight.time);
     world.renderer.render(world.scene, world.camera);
     window.__shotReady = true;

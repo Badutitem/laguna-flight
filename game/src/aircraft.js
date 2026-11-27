@@ -90,8 +90,8 @@ function skinTexture(baseHex) {
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
-  const dark = 'rgba(20,20,26,0.62)';
-  const darker = 'rgba(20,20,26,0.68)';
+  const dark = 'rgba(20,20,26,0.70)';
+  const darker = 'rgba(20,20,26,0.74)';
   // Rectangular tonal panels, like a real jet's airframe: each panel is a
   // slightly different shade of the base paint, bounded by the panel lines.
   // The old big soft camo blobs are gone — from a distance they read as a
@@ -141,7 +141,7 @@ function skinTexture(baseHex) {
   // Round 14: width 3 -> 4 — the fuselage rings carry the "panelled jet"
   // read from the side, and the user asked for visible panel lines.
   const ringVs = [0.08, 0.2, 0.32, 0.45, 0.58, 0.7, 0.82, 0.93];
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 5;
   for (const v of ringVs) {
     const y = (1 - v) * H;
     ctx.strokeStyle = dark;
@@ -158,7 +158,7 @@ function skinTexture(baseHex) {
     }
   }
   // Longitudinal panel seams (u stations, vertical lines on canvas).
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 4;
   for (const u of [0.0, 0.125, 0.375, 0.5, 0.625, 0.875]) {
     const x = u * W;
     ctx.strokeStyle = dark;
@@ -167,6 +167,30 @@ function skinTexture(baseHex) {
     ctx.lineTo(x, H);
     ctx.stroke();
   }
+  // Directional weathering: grime streaks running nose-to-tail behind
+  // the panel rings, like airflow dirt on a real jet. Seeded, so the
+  // pattern is stable; streaks only, never random blotches.
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 26; i += 1) {
+    const x = rnd() * W;
+    const v0 = 0.1 + rnd() * 0.7;
+    const len = (0.05 + rnd() * 0.12) * H;
+    const y0 = (1 - v0) * H;
+    ctx.strokeStyle = `rgba(18,18,22,${0.05 + rnd() * 0.08})`;
+    ctx.lineWidth = 2 + rnd() * 3;
+    ctx.beginPath();
+    ctx.moveTo(x, y0);
+    ctx.lineTo(x + (rnd() - 0.5) * 10, y0 + len);
+    ctx.stroke();
+  }
+  // Top sheen: the spine catches the sun, so a soft light band rides
+  // the top of the hull (u ~ 0.25) and the belly stays shaded.
+  const sheen = ctx.createLinearGradient(W * 0.16, 0, W * 0.34, 0);
+  sheen.addColorStop(0, 'rgba(255,255,255,0)');
+  sheen.addColorStop(0.5, 'rgba(255,255,255,0.07)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(W * 0.16, 0, W * 0.18, H);
   // Access hatches: a few small rounded rectangles on the flanks.
   ctx.strokeStyle = darker;
   ctx.lineWidth = 3;
@@ -244,7 +268,7 @@ function wingSkinTexture(baseHex) {
   // strip. The landing shot (dusk, close range) is still the guard:
   // the lines stay dark-grey tone, never black, and the tonal panels
   // above keep them from reading as a model-kit grid.
-  const line = 'rgba(18,18,24,0.55)';
+  const line = 'rgba(18,18,24,0.62)';
   // Chordwise panel lines (constant u): the ribs of the wing.
   ctx.lineWidth = 3;
   for (const u of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
@@ -271,8 +295,8 @@ function wingSkinTexture(baseHex) {
   // behind, the camber now reads as a light gradient across the chord.
   const shadeGrad = ctx.createLinearGradient(0, 0, W, 0);
   shadeGrad.addColorStop(0, 'rgba(0,0,0,0)');
-  shadeGrad.addColorStop(0.6, 'rgba(0,0,0,0.05)');
-  shadeGrad.addColorStop(1, 'rgba(0,0,0,0.48)');
+  shadeGrad.addColorStop(0.6, 'rgba(0,0,0,0.03)');
+  shadeGrad.addColorStop(1, 'rgba(0,0,0,0.28)');
   ctx.fillStyle = shadeGrad;
   ctx.fillRect(0, 0, W, H);
   const leGlow = ctx.createLinearGradient(0, 0, W * 0.12, 0);
@@ -284,7 +308,7 @@ function wingSkinTexture(baseHex) {
   // hinge line of the aileron/flap — from behind it is the one chordwise
   // feature that survives distance and flat light. Round 7: softened
   // 0.38 -> 0.26 with the rest of the grid.
-  ctx.fillStyle = 'rgba(16,16,22,0.26)';
+  ctx.fillStyle = 'rgba(16,16,22,0.15)';
   ctx.fillRect(W * 0.94, 0, W * 0.06, H);
   // Leading-edge strip: a darker metal band along the leading edge, like
   // the bare-metal LE on a real jet — it is what stops the wing reading
@@ -308,7 +332,7 @@ function wingSkinTexture(baseHex) {
   ctx.lineWidth = 3;
   for (const v of [0.2, 0.4, 0.6, 0.8]) {
     const y = v * H;
-    ctx.strokeStyle = 'rgba(18,18,24,0.50)';
+    ctx.strokeStyle = 'rgba(18,18,24,0.58)';
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(W, y);
@@ -353,7 +377,7 @@ function skinMat(baseHex, opts = {}) {
   const tex = skinTexture(baseHex);
   return new THREE.MeshStandardMaterial({
     map: tex, bumpMap: tex, bumpScale: 0.08,
-    metalness: 0.6, roughness: 0.38, flatShading: false,
+    roughnessMap: tex, metalness: 0.6, roughness: 0.42, flatShading: false,
     envMapIntensity: 1.0,
     ...opts,
   });
@@ -1008,6 +1032,17 @@ function buildFighter(p) {
       );
       lipRing.position.set(s * 0.48, 0, tailZ + 0.66);
       g.add(lipRing);
+      // Exhaust petals: 10 thin gunmetal flaps ringing the mouth in two
+      // alternating shades, so the nozzle reads as a segmented petal ring
+      // instead of a smooth tube ending in a black disc.
+      const petalMat2 = mat(0x23262b, { metalness: 0.8, roughness: 0.42 });
+      for (let pi = 0; pi < 10; pi += 1) {
+        const a = (pi / 10) * Math.PI * 2;
+        const petal = box(0.09, 0.05, 0.55, pi % 2 ? petalMat2 : nozzleMat,
+          s * 0.48 + Math.cos(a) * 0.30, Math.sin(a) * 0.30, tailZ + 0.45);
+        petal.rotation.z = a;
+        g.add(petal);
+      }
     }
   }
   // Round 14 — chaff/flare dispensers: small dark blocks under the tail
@@ -1047,7 +1082,7 @@ function buildKawasemi() {
       [0.8, 0.84, 0.76, 0.02], [2.0, 0.80, 0.72, 0], [3.4, 0.72, 0.64, 0],
       [4.8, 0.62, 0.50, 0], [6.0, 0.62, 0.34, 0], [6.6, 0.55, 0.28, 0],
     ],
-    main: 0x2a8a38, accent: 0xf2c230, tip: 0xf2c230, dark: 0x1e5c26,
+    main: 0x9aa3ab, accent: 0xf2c230, tip: 0xf2c230, dark: 0x2e3238,
     glass: 0x1a2a3a, edge: 0x14301a, beam: 0.85, length: 14.6,
     span: 6.0, lead: -1.6, trail: 2.6, tipLead: 1.4, tipTrail: 3.2,
     canard: true, tailCant: 0.32, exp: 2.7,
@@ -1055,10 +1090,10 @@ function buildKawasemi() {
       // White spine panel down the back, like the reference sheet's livery.
       // Narrow in round 6: the old 0.5-wide box read as a flat white plank
       // laid on the fuselage from behind.
-      const spine = box(0.36, 0.10, 6.0, mat(0xeef2ea), 0, 0.73, 1.2);
+      const spine = box(0.36, 0.10, 6.0, mat(0xc9ced4), 0, 0.73, 1.2);
       spine.name = 'spineTop'; // hidden in cockpit view: it sits under the camera
       g.add(spine);
-      const noseTip = noseCone(0.22, 1.6, mat(0x1e5c26), -7.6);
+      const noseTip = noseCone(0.22, 1.6, mat(0x2e3238), -7.6);
       g.add(noseTip);
     },
   });

@@ -286,6 +286,12 @@ export function createWorld(canvas, seed) {
   sunLight.shadow.normalBias = 0.5;
   scene.add(sunLight);
   scene.add(sunLight.target);
+  // Rim light: a cool fill from the opposite side of the sun, so the
+  // aircraft's shadow side separates from the sky instead of melting
+  // into it. Follows the aircraft like the sun does, no shadows.
+  const rimLight = new THREE.DirectionalLight(0xaac4ff, 0.5);
+  scene.add(rimLight);
+  scene.add(rimLight.target);
 
   const terrain = createTerrain(seed);
   scene.add(terrain.group);
@@ -964,7 +970,7 @@ export function createWorld(canvas, seed) {
     rings = mission.rings.map((ring) => {
       const group = new THREE.Group();
       const torus = new THREE.Mesh(
-        new THREE.TorusGeometry(RING_RADIUS, 3.4, 12, 48),
+        new THREE.TorusGeometry(RING_RADIUS, 4.5, 12, 48),
         new THREE.MeshBasicMaterial({ color: 0x7fb8ff }),
       );
       group.add(torus);
@@ -972,7 +978,7 @@ export function createWorld(canvas, seed) {
       const halo = new THREE.Mesh(
         new THREE.TorusGeometry(RING_RADIUS + 7, 1.1, 8, 48),
         new THREE.MeshBasicMaterial({
-          color: 0x7fb8ff, transparent: true, opacity: 0.4,
+          color: 0x7fb8ff, transparent: true, opacity: 0.55,
         }),
       );
       group.add(halo);
@@ -1033,6 +1039,13 @@ export function createWorld(canvas, seed) {
     sunLight.position.copy(sunDir).multiplyScalar(6000).add(aircraftGroup.position);
     sunLight.target.position.copy(aircraftGroup.position);
     sunLight.target.updateMatrixWorld();
+    // Rim light rides opposite the sun, slightly below the horizon line,
+    // so the jet's dark side keeps a cool edge against the sky.
+    rimLight.position.copy(aircraftGroup.position).add(
+      new THREE.Vector3(-sunDir.x, -0.22, -sunDir.z).multiplyScalar(6000),
+    );
+    rimLight.target.position.copy(aircraftGroup.position);
+    rimLight.target.updateMatrixWorld();
     // The sea's wave texture scrolls slowly, so the water is alive.
     // Round 13b: faster, diagonal scroll along the swell travel
     // direction (toward heading 70 deg, the wind the windsock points
@@ -1087,7 +1100,7 @@ export function createWorld(canvas, seed) {
       ringBeam.visible = true;
       ringBeam.position.set(nextRingPos.x, nextRingPos.y + 300, nextRingPos.z);
       ringBeam.material.color.setHex(0xffa500);
-      ringBeam.material.opacity = 0.1 + Math.sin(time * 4) * 0.03;
+      ringBeam.material.opacity = 0.16 + Math.sin(time * 4) * 0.04;
     } else {
       ringBeam.visible = false;
     }
@@ -1123,8 +1136,12 @@ export function createWorld(canvas, seed) {
       const shotCam = window.__shotCamera || null;
       const dist = shotCam ? shotCam.dist : camDist;
       const height = shotCam ? shotCam.height : camHeight;
+      // A shot can sit the camera off to one side (3/4 rear view): the
+      // wing top and the fuselage flank read, instead of a dead-astern slab.
+      const side = shotCam ? (shotCam.side || 0) : 0;
       const target = new THREE.Vector3().copy(aircraftGroup.position)
         .addScaledVector(fwd, -dist)
+        .addScaledVector(right, side)
         .add(new THREE.Vector3(0, height + flight.speed * 0.01, 0));
       const k = 1 - Math.exp(-dt * 4.5);
       camera.position.lerp(target, k);
@@ -1155,6 +1172,18 @@ export function createWorld(canvas, seed) {
     getCameraMode() { return cameraMode; },
     setCameraOffset(dist, height) { camDist = dist; camHeight = height; },
     setClouds(visible) { for (const cloud of clouds) cloud.visible = visible; },
+    // Shot staging: hide every cloud puff within `radius` of a point, so
+    // a screenshot never ships with the plane or the ring inside a cloud.
+    // The corridor is cleared after the sim settles, right before render.
+    clearCloudsNear(x, y, z, radius) {
+      const r2 = radius * radius;
+      for (const cloud of clouds) {
+        const dx = cloud.position.x - x;
+        const dy = cloud.position.y - y;
+        const dz = cloud.position.z - z;
+        if (dx * dx + dy * dy + dz * dz < r2) cloud.visible = false;
+      }
+    },
     heightAt: terrain.heightAt,
   };
 }
